@@ -31,6 +31,7 @@ import com.example.atalaia.ui.screens.MapScreen
 import com.example.atalaia.ui.screens.login.LoginScreen
 import com.example.atalaia.ui.screens.register.RegisterScreen
 import com.example.atalaia.ui.viewmodel.AuthViewModel
+import androidx.compose.foundation.layout.statusBarsPadding
 
 @Composable
 fun MainNavHost(
@@ -115,8 +116,9 @@ fun MainNavHost(
         topBar = {
             if (currentRoute in rotasProtegidas) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding(),
                     horizontalAlignment = Alignment.End
+
                 ) {
                     TextButton(
                         onClick = authViewModel::sair

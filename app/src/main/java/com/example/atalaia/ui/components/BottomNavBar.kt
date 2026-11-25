@@ -22,7 +22,7 @@ fun BottomNavBar(navController: NavController) {
             selected = false,
             onClick = {navController.navigate(Route.DangerProtocols.route)},
             icon = {Icon(imageVector =  Icons.Default.Warning, contentDescription = "Danger Protocols")},
-            label = { androidx.compose.material3.Text("Danger Protocols") }
+            label = { androidx.compose.material3.Text("Protocolos de Perigo") }
         )
 
 
@@ -48,7 +48,7 @@ fun BottomNavBar(navController: NavController) {
                 Icon(imageVector = Icons.Default.List,
                 contentDescription = "Danger Reports")
             },
-            label = { androidx.compose.material3.Text("Registros de perigo") }
+            label = { androidx.compose.material3.Text("Registros de Perigo") }
         )
     }
 
