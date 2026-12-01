@@ -9,6 +9,8 @@ import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
 import com.example.atalaia.domain.Tag
+import com.google.android.gms.maps.model.LatLng
+import java.util.Date
 
 class FBDatabase {
 
@@ -204,10 +206,7 @@ class FBDatabase {
         auth.signOut()
     }
 
-    // --------------------------------------------------
     // CRUD DE OCORRÊNCIAS
-    // --------------------------------------------------
-
     fun adicionarOcorrencia(
         ocorrencia: Ocorrencia,
         onSuccess: () -> Unit,
@@ -263,10 +262,145 @@ class FBDatabase {
             }
     }
 
-    // --------------------------------------------------
-    // TAGS
-    // --------------------------------------------------
+    fun buscarOcorrenciasPorPeriodo(
+        dataInicial : Date,
+        dataFinal : Date,
+        onSuccess: (List<Ocorrencia>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ){
+        var referencia = banco.collection("ocorrencias")
 
+        var consulta = referencia.whereGreaterThanOrEqualTo("dataCriacao", dataInicial)
+        consulta = consulta.whereLessThanOrEqualTo("dataCriacao", dataFinal)
+
+        consulta.get()
+            .addOnSuccessListener { resultado ->
+                val ocorrencias = mutableListOf<Ocorrencia>()
+
+                resultado.documents.forEach{ documento ->
+                    val fbOcorrencia = documento.toObject(FBOcorrencia::class.java)
+                    val ocorrencia = fbOcorrencia?.toOcorrencia(documento.id)
+
+                    if (ocorrencia != null) {
+                        ocorrencias.add(ocorrencia)
+                    }
+                }
+                onSuccess(ocorrencias)
+            }
+            .addOnFailureListener { erro -> onFailure(erro)}
+    }
+
+    fun buscarOcorrenciasPorRaio(
+        localizacaoUsuario: LatLng,
+        raioKm: Double,
+        onSuccess: (List<Ocorrencia>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ){
+        var deltaLat = raioKm / 111.32
+        val latMin = localizacaoUsuario.latitude - deltaLat
+        val latMax = localizacaoUsuario.latitude + deltaLat
+
+        var deltaLgn = raioKm / (111.32 * Math.cos(Math.toRadians(localizacaoUsuario.latitude)))
+        val lgnMin = localizacaoUsuario.longitude - deltaLgn
+        val lgnMax = localizacaoUsuario.longitude + deltaLgn
+
+        var referencia = banco.collection("ocorrencias")
+        var consulta = referencia.whereLessThanOrEqualTo("latitude", latMax)
+        consulta = consulta.whereGreaterThanOrEqualTo("latitude", latMin)
+
+        consulta = consulta.whereGreaterThanOrEqualTo("longitude", lgnMin)
+        consulta = consulta.whereLessThanOrEqualTo("longitude", lgnMax)
+
+        consulta.get()
+            .addOnSuccessListener { resultado ->
+                val ocorrencias = mutableListOf<Ocorrencia>()
+
+                resultado.documents.forEach{ documento ->
+                    val fbOcorrencia = documento.toObject(FBOcorrencia::class.java)
+                    val ocorrencia = fbOcorrencia?.toOcorrencia(documento.id)
+
+                    if (ocorrencia != null) {
+                        ocorrencias.add(ocorrencia)
+                    }
+                }
+                onSuccess(ocorrencias)
+            }
+            .addOnFailureListener {erro -> onFailure(erro)}
+    }
+
+    fun buscarOcorrenciasRaioTempo(
+        dataInicial: Date,
+        dataFinal: Date,
+        localizacaoUsuario: LatLng,
+        raioKm: Double,
+        onSuccess: (List<Ocorrencia>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        // 1. Calculando os limites geográficos
+        val deltaLat = raioKm / 111.32
+
+        val deltaLon = raioKm / (
+                111.32 * Math.cos(Math.toRadians(localizacaoUsuario.latitude))
+                )
+
+        val latMin = localizacaoUsuario.latitude - deltaLat
+        val latMax = localizacaoUsuario.latitude + deltaLat
+
+        val lonMin = localizacaoUsuario.longitude - deltaLon
+        val lonMax = localizacaoUsuario.longitude + deltaLon
+
+        // 2. Construindo a consulta
+        val referencia = banco.collection("ocorrencias")
+
+        // Filtro temporal
+        var consulta = referencia.whereGreaterThanOrEqualTo(
+            "dataCriacao", dataInicial
+        )
+
+        consulta = consulta.whereLessThanOrEqualTo(
+            "dataCriacao", dataFinal
+        )
+
+        // Filtro espacial: latitude
+        consulta = consulta.whereGreaterThanOrEqualTo(
+            "latitude", latMin
+        )
+
+        consulta = consulta.whereLessThanOrEqualTo(
+            "latitude", latMax
+        )
+
+        // Filtro espacial: longitude
+        consulta = consulta.whereGreaterThanOrEqualTo(
+            "longitude", lonMin
+        )
+
+        consulta = consulta.whereLessThanOrEqualTo(
+            "longitude", lonMax
+        )
+
+        // 3. Executando a consulta
+        consulta.get()
+            .addOnSuccessListener { resultado ->
+                val ocorrencias = mutableListOf<Ocorrencia>()
+
+                resultado.documents.forEach { documento ->
+                    val fbOcorrencia = documento.toObject(FBOcorrencia::class.java)
+                    val ocorrencia = fbOcorrencia?.toOcorrencia(documento.id)
+
+                    if (ocorrencia != null) {
+                        ocorrencias.add(ocorrencia)
+                    }
+                }
+
+                onSuccess(ocorrencias)
+            }
+            .addOnFailureListener { erro ->
+                onFailure(erro)
+            }
+    }
+
+    // TAGS
     fun setTagListener(listener: TagListener?) {
         tagCallback = listener
 
@@ -306,10 +440,7 @@ class FBDatabase {
         tagCallback = null
     }
 
-    // --------------------------------------------------
     // LIMPEZA GERAL
-    // --------------------------------------------------
-
     fun cleanup() {
         removerAuthListener()
         removerOcorrenciaListener()

@@ -1,14 +1,17 @@
 package com.example.atalaia.domain
 
 import com.example.atalaia.data.fb.FBOcorrencia
+import com.example.atalaia.data.fb.dataCriacao
 import com.google.android.gms.maps.model.LatLng
+import java.util.Date
 
 data class  Ocorrencia (
     val id: String,
     val titulo: String,
     val localizacao: LatLng?,
     val usuarioId: String,
-    val tagIds: List<String>
+    val tagIds: List<String>,
+    val dataCriacao: Date?
 
     //val tags : List<Tag>
     //val localizacao : LatLng? = null, //meio provisório para testes
@@ -29,6 +32,7 @@ fun FBOcorrencia.toOcorrencia(id: String): Ocorrencia {
             null
         },
         usuarioId = usuarioId ?: "",
+        dataCriacao = dataCriacao,
         tagIds = tagIds ?: emptyList()
     )
 }
