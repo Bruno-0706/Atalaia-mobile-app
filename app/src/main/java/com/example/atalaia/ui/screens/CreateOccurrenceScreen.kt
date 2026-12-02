@@ -1,3 +1,4 @@
+
 package com.example.atalaia.ui.screens
 
 import android.Manifest
@@ -6,11 +7,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -53,9 +62,13 @@ fun CreateOccurrenceScreen(navController: NavHostController) {
         mutableStateOf("Localização ainda não obtida.")
     }
 
-    // Armazenamos os IDs, não os objetos Tag.
     var tagsSelecionadas by remember {
         mutableStateOf(setOf<String>())
+    }
+
+    // Controla a expansão da seção de tags.
+    var tagsExpandidas by remember {
+        mutableStateOf(false)
     }
 
     var temPermissao by remember(context) {
@@ -140,7 +153,10 @@ fun CreateOccurrenceScreen(navController: NavHostController) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
-        Text(text = "Criar ocorrência")
+        Text(
+            text = "Criar ocorrência",
+            style = MaterialTheme.typography.titleLarge
+        )
 
         OutlinedTextField(
             value = titulo,
@@ -167,49 +183,108 @@ fun CreateOccurrenceScreen(navController: NavHostController) {
             Text("Obter minha localização")
         }
 
-        Text(text = mensagemLocalizacao)
+        Text(
+            text = mensagemLocalizacao,
+            style = MaterialTheme.typography.bodyMedium
+        )
 
         localizacao?.let { posicao ->
             Text(
                 text = "Latitude: ${posicao.latitude}\n" +
-                        "Longitude: ${posicao.longitude}"
+                        "Longitude: ${posicao.longitude}",
+                style = MaterialTheme.typography.bodySmall
             )
         }
 
-        Text(text = "Selecione as tags")
+        // Seção retrátil de tags
+        Card(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+            ) {
 
-        when {
-            tagState.carregando -> {
-                Text("Carregando tags...")
-            }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Tags da ocorrência",
+                            style = MaterialTheme.typography.titleMedium
+                        )
 
-            tagState.erro != null -> {
-                Text(
-                    text = tagState.erro!!,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
+                        Text(
+                            text = "${tagsSelecionadas.size} selecionada(s)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-            tagState.tags.isEmpty() -> {
-                Text("Nenhuma tag disponível.")
-            }
-
-            else -> {
-                tagState.tags.forEach { tag ->
-                    FilterChip(
-                        selected = tag.id in tagsSelecionadas,
+                    IconButton(
                         onClick = {
-                            tagsSelecionadas =
-                                if (tag.id in tagsSelecionadas) {
-                                    tagsSelecionadas - tag.id
-                                } else {
-                                    tagsSelecionadas + tag.id
-                                }
-                        },
-                        label = {
-                            Text(text = tag.nome)
+                            tagsExpandidas = !tagsExpandidas
                         }
-                    )
+                    ) {
+                        Icon(
+                            imageVector = if (tagsExpandidas) {
+                                Icons.Default.ExpandLess
+                            } else {
+                                Icons.Default.ExpandMore
+                            },
+                            contentDescription = if (tagsExpandidas) {
+                                "Recolher tags"
+                            } else {
+                                "Expandir tags"
+                            }
+                        )
+                    }
+                }
+
+                if (tagsExpandidas) {
+
+                    when {
+                        tagState.carregando -> {
+                            Text("Carregando tags...")
+                        }
+
+                        tagState.erro != null -> {
+                            Text(
+                                text = tagState.erro!!,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        tagState.tags.isEmpty() -> {
+                            Text("Nenhuma tag disponível.")
+                        }
+
+                        else -> {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                tagState.tags.forEach { tag ->
+                                    FilterChip(
+                                        selected = tag.id in tagsSelecionadas,
+                                        onClick = {
+                                            tagsSelecionadas =
+                                                if (tag.id in tagsSelecionadas) {
+                                                    tagsSelecionadas - tag.id
+                                                } else {
+                                                    tagsSelecionadas + tag.id
+                                                }
+                                        },
+                                        label = {
+                                            Text(text = tag.nome)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
