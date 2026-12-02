@@ -1,4 +1,3 @@
-
 package com.example.atalaia.ui.components
 
 import androidx.compose.foundation.layout.Column
@@ -15,22 +14,50 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.google.android.gms.maps.model.LatLng
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+private fun inicioDoDiaLocal(millisUtc: Long): Date {
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        timeInMillis = millisUtc
+    }
+
+    return Calendar.getInstance().apply {
+        clear()
+        set(
+            utc.get(Calendar.YEAR),
+            utc.get(Calendar.MONTH),
+            utc.get(Calendar.DAY_OF_MONTH),
+            0, 0, 0
+        )
+        set(Calendar.MILLISECOND, 0)
+    }.time
+}
+
+private fun fimDoDiaLocal(millisUtc: Long): Date {
+    val inicio = inicioDoDiaLocal(millisUtc)
+
+    return Calendar.getInstance().apply {
+        time = inicio
+        add(Calendar.DAY_OF_MONTH, 1)
+        add(Calendar.MILLISECOND, -1)
+    }.time
+}
 
 @Composable
 fun Formulario(
     localizacaoUsuario: LatLng?,
     aoBuscar: (Date?, Date?, LatLng?, Float) -> Unit
-)
-{
+) {
     var raioKM by remember { mutableStateOf(0f) }
 
-    // Controla a abertura do diálogo
     var mostrarCalendario by remember {
         mutableStateOf(false)
     }
 
-    // Guarda as datas confirmadas
     var dataInicio by remember {
         mutableStateOf<Date?>(null)
     }
@@ -39,13 +66,17 @@ fun Formulario(
         mutableStateOf<Date?>(null)
     }
 
-    // Estado interno do calendário
     val dateRangeState = rememberDateRangePickerState()
 
-    Column {
-        Text("Formulário")
+    val formatoData = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+    }
 
-        Text(text = "Raio: ${raioKM.toInt()} km")
+    Column {
+        Text("Filtros de ocorrências")
+
+        Text("Raio: ${raioKM.toInt()} km")
+
         Slider(
             value = raioKM,
             onValueChange = { raioKM = it },
@@ -57,15 +88,21 @@ fun Formulario(
         ) {
             Text("Selecionar período")
         }
-        // Exibe as datas confirmadas
+
         Text(
-            text = "Data inicial: ${dataInicio ?: "Não selecionada"}"
-        )
-        Text(
-            text = "Data final: ${dataFim ?: "Não selecionada"}"
+            "Data inicial: ${
+                dataInicio?.let { formatoData.format(it) }
+                    ?: "Não selecionada"
+            }"
         )
 
-        // dialogo pra data, fica menos feio
+        Text(
+            "Data final: ${
+                dataFim?.let { formatoData.format(it) }
+                    ?: "Não selecionada"
+            }"
+        )
+
         if (mostrarCalendario) {
             DatePickerDialog(
                 onDismissRequest = {
@@ -76,11 +113,11 @@ fun Formulario(
                         onClick = {
                             dataInicio = dateRangeState
                                 .selectedStartDateMillis
-                                ?.let { Date(it) }
+                                ?.let { inicioDoDiaLocal(it) }
 
                             dataFim = dateRangeState
                                 .selectedEndDateMillis
-                                ?.let { Date(it) }
+                                ?.let { fimDoDiaLocal(it) }
 
                             mostrarCalendario = false
                         }
@@ -104,11 +141,14 @@ fun Formulario(
             }
         }
 
-        // Buscar
         Button(
             onClick = {
-                //TODO()
-                aoBuscar(dataInicio, dataFim, localizacaoUsuario,  raioKM)
+                aoBuscar(
+                    dataInicio,
+                    dataFim,
+                    localizacaoUsuario,
+                    raioKM
+                )
             }
         ) {
             Text("Buscar")
