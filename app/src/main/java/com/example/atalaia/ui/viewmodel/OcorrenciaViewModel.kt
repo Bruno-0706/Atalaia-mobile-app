@@ -27,33 +27,49 @@ class OcorrenciaViewModel(
     val ocorrenciasFiltradas: StateFlow<List<Ocorrencia>> =
         _ocorrenciasFiltradas.asStateFlow()
 
+    private val _filtroAtivo = MutableStateFlow(false)
+    val filtroAtivo: StateFlow<Boolean> = _filtroAtivo.asStateFlow()
+
+    private val _erroFiltro = MutableStateFlow<String?>(null)
+    val erroFiltro: StateFlow<String?> = _erroFiltro.asStateFlow()
+
     private val _filtroCarregando = MutableStateFlow(false)
     val filtroCarregando: StateFlow<Boolean> =
         _filtroCarregando.asStateFlow()
 
-    private val _erroFiltro = MutableStateFlow<String?>(null)
-    val erroFiltro: StateFlow<String?> =
-        _erroFiltro.asStateFlow()
+    // Critérios atualmente aplicados.
+    private var dataInicioFiltro: Date? = null
+    private var dataFimFiltro: Date? = null
+    private var localizacaoFiltro: LatLng? = null
+    private var raioFiltro: Double = 0.0
 
     init {
         database.setOcorrenciaListener(this)
     }
 
+    // LISTENER DE OCORRÊNCIAS
+
     override fun onOcorrenciaAdded(ocorrencia: Ocorrencia) {
         _ocorrencias.value = _ocorrencias.value
             .filterNot { it.id == ocorrencia.id } + ocorrencia
+
+        reaplicarFiltroSeAtivo()
     }
 
     override fun onOcorrenciaUpdated(ocorrencia: Ocorrencia) {
         _ocorrencias.value = _ocorrencias.value.map {
             if (it.id == ocorrencia.id) ocorrencia else it
         }
+
+        reaplicarFiltroSeAtivo()
     }
 
     override fun onOcorrenciaRemoved(ocorrencia: Ocorrencia) {
         _ocorrencias.value = _ocorrencias.value.filterNot {
             it.id == ocorrencia.id
         }
+
+        reaplicarFiltroSeAtivo()
     }
 
     override fun onError(exception: Exception) {
@@ -64,18 +80,21 @@ class OcorrenciaViewModel(
         // O listener já carrega e acompanha as alterações.
     }
 
+    // Galera da filtragem
+
     fun buscarFiltro(
         dataInicio: Date?,
         dataFim: Date?,
         localizacao: LatLng?,
         raioKM: Float
     ) {
-
         val temInicio = dataInicio != null
         val temFim = dataFim != null
 
         if (temInicio != temFim) {
-            rejeitarFiltro("Selecione a data inicial e a data final.")
+            rejeitarFiltro(
+                "Selecione a data inicial e a data final."
+            )
             return
         }
 
@@ -91,7 +110,7 @@ class OcorrenciaViewModel(
 
         if (temRaio && localizacao == null) {
             rejeitarFiltro(
-                "Não foi possível obter sua localização para aplicar o filtro."
+                "Não foi possível obter sua localização."
             )
             return
         }
@@ -103,34 +122,48 @@ class OcorrenciaViewModel(
             return
         }
 
-        _erroFiltro.value = null
-        _filtroCarregando.value = true
-        _ocorrenciasFiltradas.value = emptyList()
+        // Guardar os critérios para reaplicar quando houver alterações.
+        dataInicioFiltro = dataInicio
+        dataFimFiltro = dataFim
+        localizacaoFiltro = localizacao
+        raioFiltro = raioKM.toDouble()
 
-        // Limites geográficos do retângulo.
+        _erroFiltro.value = null
+        _filtroAtivo.value = true
+
+        aplicarFiltro()
+    }
+
+    private fun aplicarFiltro() {
+        _filtroCarregando.value = true
+
+        val temPeriodo = dataInicioFiltro != null &&
+                dataFimFiltro != null
+
+        val temRaio = raioFiltro > 0.0
+
         var latMin = 0.0
         var latMax = 0.0
         var lonMin = 0.0
         var lonMax = 0.0
 
         if (temRaio) {
-            val centro = localizacao!!
+            val centro = localizacaoFiltro!!
 
-            val deltaLat = raioKM.toDouble() / 111.32
+            val deltaLat = raioFiltro / 111.32
 
             val cosLatitude = cos(
                 Math.toRadians(centro.latitude)
             )
 
             if (abs(cosLatitude) < 0.000001) {
-                rejeitarFiltro(
+                _filtroCarregando.value = false
+                _erroFiltro.value =
                     "Não foi possível calcular os limites geográficos."
-                )
                 return
             }
 
-            val deltaLon = raioKM.toDouble() /
-                    (111.32 * cosLatitude)
+            val deltaLon = raioFiltro / (111.32 * cosLatitude)
 
             latMin = centro.latitude - deltaLat
             latMax = centro.latitude + deltaLat
@@ -141,18 +174,16 @@ class OcorrenciaViewModel(
 
         val resultado = _ocorrencias.value.filter { ocorrencia ->
 
-            // Verificação do período.
             val atendePeriodo = if (temPeriodo) {
                 val data = ocorrencia.dataCriacao
 
                 data != null &&
-                        !data.before(dataInicio!!) &&
-                        !data.after(dataFim!!)
+                        !data.before(dataInicioFiltro!!) &&
+                        !data.after(dataFimFiltro!!)
             } else {
                 true
             }
 
-            // Verificação da localização dentro do retângulo.
             val atendeRaio = if (temRaio) {
                 val posicao = ocorrencia.localizacao
 
@@ -172,10 +203,27 @@ class OcorrenciaViewModel(
         _filtroCarregando.value = false
     }
 
+    private fun reaplicarFiltroSeAtivo() {
+        if (_filtroAtivo.value) {
+            aplicarFiltro()
+        }
+    }
+
     private fun rejeitarFiltro(mensagem: String) {
-        _ocorrenciasFiltradas.value = emptyList()
-        _filtroCarregando.value = false
         _erroFiltro.value = mensagem
+        _filtroCarregando.value = false
+    }
+
+    fun limparFiltro() {
+        dataInicioFiltro = null
+        dataFimFiltro = null
+        localizacaoFiltro = null
+        raioFiltro = 0.0
+
+        _ocorrenciasFiltradas.value = emptyList()
+        _filtroAtivo.value = false
+        _erroFiltro.value = null
+        _filtroCarregando.value = false
     }
 
     override fun onCleared() {
