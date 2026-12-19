@@ -36,11 +36,16 @@ import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberMarkerState
+import com.example.atalaia.ui.viewmodel.TagViewModel
 
 @Composable
 fun MapScreen() {
     val context = LocalContext.current
     val ocorrenciaViewModel: OcorrenciaViewModel = viewModel()
+    val tagViewModel: TagViewModel = viewModel()
+
+    // Estado das tags recebidas do Firebase
+    val tagUiState by tagViewModel.uiState.collectAsState()
 
     val ocorrencias by ocorrenciaViewModel.ocorrencias.collectAsState()
 
@@ -128,7 +133,9 @@ fun MapScreen() {
             ocorrencia?.let {
                 OcorrenciaInfoSheet(
                     ocorrencia = it,
-                    nomesTags = emptyList(), // Integração das tags ainda pendente
+                    nomesTags = tagUiState.tags
+                        .filter { tag -> tag.id in it.tagIds }
+                        .map { tag -> tag.nome },
                     meuVoto = meuVoto,
                     votando = votando,       // Estado de carregamento da votação
                     erroVoto = erroVoto,     // Erro retornado pelo ViewModel
