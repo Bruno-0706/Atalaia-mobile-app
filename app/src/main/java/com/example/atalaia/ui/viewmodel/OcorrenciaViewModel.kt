@@ -43,6 +43,21 @@ class OcorrenciaViewModel(
     private var localizacaoFiltro: LatLng? = null
     private var raioFiltro: Double = 0.0
 
+
+    //estado para voto do usuario
+    private val _meuVoto = MutableStateFlow<Int?>(null)
+    val meuVoto: StateFlow<Int?> = _meuVoto.asStateFlow()
+
+    //estado para verificar se uam votação está rolando
+    private val _votando = MutableStateFlow(false)
+    val votando : StateFlow<Boolean> = _votando.asStateFlow()
+
+    //estado de erro
+    private val _erroVoto = MutableStateFlow<String?>(null)
+    val erroVoto: StateFlow<String?> = _erroVoto.asStateFlow()
+    // a ocorrencia em questão
+    private var ocorrenciaVotoId: String? = null
+
     init {
         database.setOcorrenciaListener(this)
     }
@@ -229,5 +244,63 @@ class OcorrenciaViewModel(
     override fun onCleared() {
         database.removerOcorrenciaListener()
         super.onCleared()
+    }
+
+
+
+    // voto
+    fun carregarMeuVoto(ocorrenciaId: String) {
+        ocorrenciaVotoId = ocorrenciaId
+        _meuVoto.value = null
+        _erroVoto.value = null
+
+        database.obterMeuVoto(
+            ocorrenciaId = ocorrenciaId,
+            onResult = { voto ->
+                // Evita atualizar o voto de outra ocorrência selecionada.
+                if (ocorrenciaVotoId == ocorrenciaId) {
+                    _meuVoto.value = voto
+                }
+            },
+            onFailure = { erro ->
+                if (ocorrenciaVotoId == ocorrenciaId) {
+                    _erroVoto.value = erro.message
+                }
+            }
+        )
+    }
+
+    fun votar(ocorrenciaId: String, novoVoto: Int) {
+        if (_votando.value) return
+
+        _votando.value = true
+        _erroVoto.value = null
+
+        database.votar(
+            ocorrenciaId = ocorrenciaId,
+            novoVoto = novoVoto,
+            onSuccess = {
+                if (ocorrenciaVotoId == ocorrenciaId) {
+                    // Se clicou no mesmo voto, ele foi removido.
+                    // Caso contrário, o novo voto foi registrado.
+                    _meuVoto.value =
+                        if (_meuVoto.value == novoVoto) null
+                        else novoVoto
+                }
+
+                _votando.value = false
+            },
+            onFailure = { erro ->
+                if (ocorrenciaVotoId == ocorrenciaId) {
+                    _erroVoto.value = erro.message
+                }
+                _votando.value = false
+            }
+        )
+    }
+    fun limparMeuVoto() {
+        ocorrenciaVotoId = null
+        _meuVoto.value = null
+        _erroVoto.value = null
     }
 }

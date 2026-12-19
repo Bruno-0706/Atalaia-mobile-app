@@ -1,3 +1,4 @@
+
 package com.example.atalaia.ui.screens
 
 import android.Manifest
@@ -23,16 +24,16 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
-import com.example.atalaia.domain.Ocorrencia
+
 import com.example.atalaia.ui.components.OcorrenciaInfoSheet
 import com.example.atalaia.ui.viewmodel.OcorrenciaViewModel
+
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberMarkerState
 
@@ -40,11 +41,23 @@ import com.google.maps.android.compose.rememberMarkerState
 fun MapScreen() {
     val context = LocalContext.current
     val ocorrenciaViewModel: OcorrenciaViewModel = viewModel()
+
     val ocorrencias by ocorrenciaViewModel.ocorrencias.collectAsState()
 
-    // Ocorrência atualmente selecionada no mapa
-    var ocorrenciaSelecionada by remember {
-        mutableStateOf<Ocorrencia?>(null)
+    // Estados relacionados à votação
+    val meuVoto by ocorrenciaViewModel.meuVoto.collectAsState()
+    val votando by ocorrenciaViewModel.votando.collectAsState()
+    val erroVoto by ocorrenciaViewModel.erroVoto.collectAsState()
+
+    var ocorrenciaSelecionadaId by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    // Carrega o voto do usuário quando uma ocorrência é selecionada
+    LaunchedEffect(ocorrenciaSelecionadaId) {
+        ocorrenciaSelecionadaId?.let { id ->
+            ocorrenciaViewModel.carregarMeuVoto(id)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -67,7 +80,6 @@ fun MapScreen() {
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-
         hasLocationPermission =
             permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
                     permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
@@ -81,7 +93,6 @@ fun MapScreen() {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
@@ -92,9 +103,7 @@ fun MapScreen() {
                 myLocationButtonEnabled = hasLocationPermission
             )
         ) {
-
             ocorrencias.forEach { ocorrencia ->
-
                 ocorrencia.localizacao?.let { posicao ->
                     key(ocorrencia.id) {
                         val markerState = rememberMarkerState(position = posicao)
@@ -103,7 +112,7 @@ fun MapScreen() {
                             state = markerState,
                             title = ocorrencia.titulo,
                             onClick = {
-                                ocorrenciaSelecionada = ocorrencia
+                                ocorrenciaSelecionadaId = ocorrencia.id
                                 true
                             }
                         )
@@ -112,31 +121,36 @@ fun MapScreen() {
             }
         }
 
-        // Exibe a folha somente quando existe uma ocorrência selecionada
-        ocorrenciaSelecionada?.let { ocorrencia ->
-            OcorrenciaInfoSheet(
-                ocorrencia = ocorrencia,
+        // Exibe o painel da ocorrência selecionada
+        ocorrenciaSelecionadaId?.let { id ->
+            val ocorrencia = ocorrencias.find { it.id == id }
 
-                // TEMPORÁRIO: ainda não conectamos as tags
-                nomesTags = emptyList(),
+            ocorrencia?.let {
+                OcorrenciaInfoSheet(
+                    ocorrencia = it,
+                    nomesTags = emptyList(), // Integração das tags ainda pendente
+                    meuVoto = meuVoto,
+                    votando = votando,       // Estado de carregamento da votação
+                    erroVoto = erroVoto,     // Erro retornado pelo ViewModel
 
-                // TEMPORÁRIO: ainda não consultamos o voto do usuário
-                meuVoto = null,
+                    onDismiss = {
+                        ocorrenciaSelecionadaId = null
+                        ocorrenciaViewModel.limparMeuVoto()
+                    },
 
-                // Fecha a folha
-                onDismiss = {
-                    ocorrenciaSelecionada = null
-                },
+                    onUpvote = {
+                        ocorrenciaViewModel.votar(it.id, 1)
+                    },
 
-                // Integração com o ViewModel será feita depois
-                onUpvote = {},
-
-                onDownvote = {}
-            )
+                    onDownvote = {
+                        ocorrenciaViewModel.votar(it.id, -1)
+                    }
+                )
+            }
         }
 
+        // Solicita permissão de localização, caso ainda não exista
         if (!hasLocationPermission) {
-
             Button(
                 onClick = {
                     permissionLauncher.launch(

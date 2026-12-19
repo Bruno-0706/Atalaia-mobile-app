@@ -1,4 +1,3 @@
-
 package com.example.atalaia.ui.components
 
 import androidx.compose.foundation.horizontalScroll
@@ -44,6 +43,8 @@ fun OcorrenciaInfoSheet(
     nomesTags: List<String>,
     // PARÂMETRO: voto atual do usuário (1, -1 ou null)
     meuVoto: Int?,
+    votando: Boolean,
+    erroVoto: String?,
     // PARÂMETRO: ação executada ao fechar a folha
     onDismiss: () -> Unit,
     // PARÂMETRO: ação executada ao clicar em UPvote
@@ -156,6 +157,7 @@ fun OcorrenciaInfoSheet(
                     // UPVOTE
                     Button(
                         onClick = onUpvote,
+                        enabled = !votando,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor =
@@ -180,6 +182,7 @@ fun OcorrenciaInfoSheet(
                     // DOWNVOTE
                     Button(
                         onClick = onDownvote,
+                        enabled = !votando,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor =
@@ -202,6 +205,23 @@ fun OcorrenciaInfoSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Contestar")
                     }
+                }
+                // NOVO: indicação de votação em andamento
+                if (votando) {
+                    Text(
+                        text = "Registrando avaliação...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // NOVO: exibição de erro
+                erroVoto?.let { erro ->
+                    Text(
+                        text = erro,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }

@@ -10,6 +10,9 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
 import com.example.atalaia.domain.Tag
 import com.google.android.gms.maps.model.LatLng
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Date
 
 class FBDatabase {
@@ -46,6 +49,7 @@ class FBDatabase {
 
     private var tagCallback: TagListener? = null
     private var tagsListReg: ListenerRegistration? = null
+
 
     // --------------------------------------------------
     // AUTENTICAÇÃO
