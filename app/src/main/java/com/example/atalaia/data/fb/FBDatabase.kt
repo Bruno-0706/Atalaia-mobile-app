@@ -446,4 +446,106 @@ class FBDatabase {
         removerOcorrenciaListener()
         removerTagListener()
     }
+
+
+    // --------------------------------------------------
+    // VOTAÇÃO DE OCORRÊNCIAS
+    // --------------------------------------------------
+
+    fun obterMeuVoto(ocorrenciaId: String, onResult: (Int?) -> Unit, onFailure: (Exception) -> Unit){
+        val usuarioId = usuarioAtualId()
+        if (usuarioId == null) {
+            onFailure(Exception("Usuário não autenticado"))
+            return
+        }
+
+        banco.collection("ocorrencias")
+            .document(ocorrenciaId)
+            .collection("votos")
+            .document(usuarioId)
+            .get()
+            .addOnSuccessListener {
+                documento ->
+                val valor = documento.getLong("valor")?.toInt()
+                onResult(valor)
+            }
+            .addOnFailureListener { erro -> onFailure(erro) }
+    }
+
+    fun votar(
+        ocorrenciaId: String,
+        novoVoto: Int,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        // Valida o tipo de voto
+        if (novoVoto != 1 && novoVoto != -1) {
+            onFailure(Exception("Tipo de voto inválido"))
+            return
+        }
+
+        // Obtém o usuário autenticado
+        val usuarioId = usuarioAtualId()
+        if (usuarioId == null) {
+            onFailure(Exception("Usuário não autenticado"))
+            return
+        }
+        // Referências aos documentos
+        val ocorrenciaRef = banco.collection("ocorrencias")
+            .document(ocorrenciaId)
+        val votoRef = ocorrenciaRef
+            .collection("votos")
+            .document(usuarioId)
+
+        //TRANSAÇÃO PRA SER ATÔMICO!!!!!!!!!!!
+        // não sei se transações aqui são como a do postgres e trazem uma certa proteção contra concorrenicas...
+        banco.runTransaction { transacao ->
+            // Primeiro, realiza as leituras
+            val ocorrenciaDoc = transacao.get(ocorrenciaRef)
+            val votoDoc = transacao.get(votoRef)
+            if (!ocorrenciaDoc.exists()) {
+                throw Exception("Ocorrência não encontrada")
+            }
+            // Recupera os contadores atuais
+            var upvotes = ocorrenciaDoc.getLong("upvotes")?.toInt() ?: 0
+            var downvotes = ocorrenciaDoc.getLong("downvotes")?.toInt() ?: 0
+            // Recupera o voto anterior
+            val votoAnterior = votoDoc.getLong("valor")?.toInt()
+            // Calcula o novo estado
+            when (votoAnterior) {
+                novoVoto -> {
+                    // Mesmo voto: remove
+                    if (novoVoto == 1) upvotes--
+                    else downvotes--
+                    transacao.delete(votoRef)
+                }
+                else -> {
+                    // Se havia voto anterior, desfaz seu efeito
+                    when (votoAnterior) {
+                        1 -> upvotes--
+                        -1 -> downvotes--
+                    }
+                    // Aplica o novo voto
+                    if (novoVoto == 1) upvotes++
+                    else downvotes++
+                    transacao.set(
+                        votoRef,
+                        FBVoto(valor = novoVoto)
+                    )
+                }
+            }
+            // Atualiza os contadores da ocorrência
+            transacao.update(
+                ocorrenciaRef,
+                mapOf(
+                    "upvotes" to upvotes,
+                    "downvotes" to downvotes
+                )
+            )
+        }.addOnSuccessListener {
+            onSuccess()
+        }.addOnFailureListener { erro ->
+            onFailure(erro)
+        }
+    }
 }

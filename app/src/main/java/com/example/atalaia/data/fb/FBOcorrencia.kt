@@ -12,7 +12,11 @@ data class FBOcorrencia(
     var tagIds: List<String>? = null,
 
     @ServerTimestamp
-    var dataCriacao: Date? = null
+    var dataCriacao: Date? = null,
+
+    //votes
+    var upvotes: Int = 0,
+    var downvotes: Int = 0,
 )
 
 fun Ocorrencia.toFBOcorrencia(): FBOcorrencia {
@@ -22,6 +26,8 @@ fun Ocorrencia.toFBOcorrencia(): FBOcorrencia {
         longitude = localizacao?.longitude,
         usuarioId = usuarioId,
         tagIds = tagIds,
-        dataCriacao = dataCriacao
+        dataCriacao = dataCriacao,
+        upvotes = upvotes,
+        downvotes = downvotes
     )
 }

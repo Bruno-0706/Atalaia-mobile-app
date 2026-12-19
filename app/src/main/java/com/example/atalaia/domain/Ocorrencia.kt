@@ -10,8 +10,14 @@ data class Ocorrencia(
     val localizacao: LatLng?,
     val usuarioId: String,
     val tagIds: List<String>,
-    val dataCriacao: Date? = null
-)
+    val dataCriacao: Date? = null,
+
+    //upvote e downvote
+    val upvotes: Int = 0,
+    val downvotes: Int = 0
+) {
+    val pontuacao: Int get() = (upvotes - downvotes)
+}
 
 fun FBOcorrencia.toOcorrencia(id: String): Ocorrencia {
     return Ocorrencia(
@@ -24,6 +30,8 @@ fun FBOcorrencia.toOcorrencia(id: String): Ocorrencia {
         },
         usuarioId = usuarioId ?: "",
         tagIds = tagIds ?: emptyList(),
-        dataCriacao = dataCriacao
+        dataCriacao = dataCriacao,
+        upvotes = upvotes,
+        downvotes = downvotes
     )
 }
