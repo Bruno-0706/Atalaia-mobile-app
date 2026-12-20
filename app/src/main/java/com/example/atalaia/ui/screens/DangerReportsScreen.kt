@@ -10,8 +10,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +57,9 @@ fun DangerReportsScreen(navController: NavHostController) {
     val filtroAtivo by
     ocorrenciaViewModel.filtroAtivo.collectAsState()
 
+    val somenteMinhas by
+    ocorrenciaViewModel.somenteMinhasOcorrencias.collectAsState()
+
     val filtroCarregando by
     ocorrenciaViewModel.filtroCarregando.collectAsState()
 
@@ -56,6 +67,10 @@ fun DangerReportsScreen(navController: NavHostController) {
     ocorrenciaViewModel.erroFiltro.collectAsState()
 
     val tagState by tagViewModel.uiState.collectAsState()
+
+    var filtrosExpandidos by rememberSaveable {
+        mutableStateOf(true)
+    }
 
     val context = LocalContext.current
 
@@ -124,7 +139,6 @@ fun DangerReportsScreen(navController: NavHostController) {
         ocorrenciaViewModel.carregarOcorrencias()
     }
 
-    // Decide qual lista será apresentada.
     val ocorrenciasExibidas = if (filtroAtivo) {
         ocorrenciasFiltradas
     } else {
@@ -138,21 +152,74 @@ fun DangerReportsScreen(navController: NavHostController) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
 
+        // PERFIL E RETORNO AO MAPA
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+
+            FilterChip(
+                selected = somenteMinhas,
+                onClick = {
+                    ocorrenciaViewModel.alternarFiltroMinhasOcorrencias()
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null
+                    )
+                },
+                label = {
+                    Text(
+                        text = if (somenteMinhas) {
+                            "Minhas · Ativo"
+                        } else {
+                            "Minhas ocorrências"
+                        }
+                    )
+                }
+            )
+
             MapButton(navController = navController)
         }
 
-        Text(
-            text = "Registros de perigo",
-            style = MaterialTheme.typography.headlineSmall
-        )
+        // TÍTULO E CONTROLE DE EXPANSÃO
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
 
+            Text(
+                text = "Registros de perigo",
+                style = MaterialTheme.typography.headlineSmall
+            )
+
+            IconButton(
+                onClick = {
+                    filtrosExpandidos = !filtrosExpandidos
+                }
+            ) {
+                Icon(
+                    imageVector = if (filtrosExpandidos) {
+                        Icons.Default.ExpandLess
+                    } else {
+                        Icons.Default.ExpandMore
+                    },
+                    contentDescription = if (filtrosExpandidos) {
+                        "Recolher filtros"
+                    } else {
+                        "Expandir filtros"
+                    }
+                )
+            }
+        }
+
+        // FORMULÁRIO PERMANECE NA COMPOSIÇÃO.
         Formulario(
             localizacaoUsuario = localizacaoAtual,
+            expandido = filtrosExpandidos,
 
             aoBuscar = { inicio, fim, localizacao, raio ->
                 ocorrenciaViewModel.buscarFiltro(
@@ -168,28 +235,40 @@ fun DangerReportsScreen(navController: NavHostController) {
             }
         )
 
-        if (erroFiltro != null) {
-            Text(
-                text = erroFiltro!!,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
+        // INFORMAÇÕES DOS FILTROS
+        if (filtrosExpandidos) {
 
-        if (filtroCarregando) {
-            Text("Aplicando filtros...")
-        }
+            if (erroFiltro != null) {
+                Text(
+                    text = erroFiltro!!,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
 
-        if (filtroAtivo) {
-            Text(
-                text = "${ocorrenciasFiltradas.size} ocorrência(s) encontrada(s).",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            if (filtroCarregando) {
+                Text("Aplicando filtros...")
+            }
+
+            if (filtroAtivo) {
+                Text(
+                    text = if (somenteMinhas) {
+                        "Minhas ocorrências: ${ocorrenciasFiltradas.size}"
+                    } else {
+                        "${ocorrenciasFiltradas.size} ocorrência(s) encontrada(s)."
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
 
         when {
             ocorrenciasExibidas.isEmpty() && filtroAtivo -> {
                 Text(
-                    text = "Nenhuma ocorrência encontrada para os filtros selecionados.",
+                    text = if (somenteMinhas && !filtroCarregando) {
+                        "Nenhuma ocorrência sua corresponde aos filtros selecionados."
+                    } else {
+                        "Nenhuma ocorrência encontrada para os filtros selecionados."
+                    },
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
@@ -202,6 +281,7 @@ fun DangerReportsScreen(navController: NavHostController) {
             }
         }
 
+        // LISTA DE OCORRÊNCIAS
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()

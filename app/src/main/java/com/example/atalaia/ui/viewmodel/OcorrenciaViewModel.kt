@@ -30,6 +30,12 @@ class OcorrenciaViewModel(
     private val _filtroAtivo = MutableStateFlow(false)
     val filtroAtivo: StateFlow<Boolean> = _filtroAtivo.asStateFlow()
 
+    // Filtro para exibir somente as ocorrências do usuário autenticado.
+    private val _somenteMinhasOcorrencias = MutableStateFlow(false)
+
+    val somenteMinhasOcorrencias: StateFlow<Boolean> =
+        _somenteMinhasOcorrencias.asStateFlow()
+
     private val _erroFiltro = MutableStateFlow<String?>(null)
     val erroFiltro: StateFlow<String?> = _erroFiltro.asStateFlow()
 
@@ -115,10 +121,11 @@ class OcorrenciaViewModel(
 
         val temPeriodo = temInicio && temFim
         val temRaio = raioKM > 0f
+        val temMinhas = _somenteMinhasOcorrencias.value
 
-        if (!temPeriodo && !temRaio) {
+        if (!temPeriodo && !temRaio && !temMinhas) {
             rejeitarFiltro(
-                "Selecione um período ou defina um raio maior que zero."
+                "Selecione um filtro de período, localização ou minhas ocorrências."
             )
             return
         }
@@ -156,6 +163,15 @@ class OcorrenciaViewModel(
                 dataFimFiltro != null
 
         val temRaio = raioFiltro > 0.0
+
+        val temMinhas = _somenteMinhasOcorrencias.value
+        val usuarioId = if (temMinhas) database.usuarioAtualId() else null
+
+        if (temMinhas && usuarioId == null) {
+            _filtroCarregando.value = false
+            _erroFiltro.value = "Não foi possível identificar o usuário autenticado."
+            return
+        }
 
         var latMin = 0.0
         var latMax = 0.0
@@ -211,7 +227,13 @@ class OcorrenciaViewModel(
                 true
             }
 
-            atendePeriodo && atendeRaio
+            val atendeUsuario = if (temMinhas) {
+                ocorrencia.usuarioId == usuarioId
+            } else {
+                true
+            }
+
+            atendePeriodo && atendeRaio && atendeUsuario
         }
 
         _ocorrenciasFiltradas.value = resultado
@@ -229,11 +251,38 @@ class OcorrenciaViewModel(
         _filtroCarregando.value = false
     }
 
+    fun alternarFiltroMinhasOcorrencias() {
+        val ativar = !_somenteMinhasOcorrencias.value
+
+        if (ativar && database.usuarioAtualId() == null) {
+            _erroFiltro.value =
+                "É necessário estar autenticado para consultar suas ocorrências."
+            return
+        }
+
+        _somenteMinhasOcorrencias.value = ativar
+        _erroFiltro.value = null
+
+        val temPeriodo = dataInicioFiltro != null && dataFimFiltro != null
+        val temRaio = raioFiltro > 0.0
+
+        _filtroAtivo.value = ativar || temPeriodo || temRaio
+
+        if (_filtroAtivo.value) {
+            aplicarFiltro()
+        } else {
+            _ocorrenciasFiltradas.value = emptyList()
+            _filtroCarregando.value = false
+        }
+    }
+
     fun limparFiltro() {
         dataInicioFiltro = null
         dataFimFiltro = null
         localizacaoFiltro = null
         raioFiltro = 0.0
+
+        _somenteMinhasOcorrencias.value = false
 
         _ocorrenciasFiltradas.value = emptyList()
         _filtroAtivo.value = false

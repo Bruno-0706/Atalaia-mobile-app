@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.google.android.gms.maps.model.LatLng
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -49,9 +50,11 @@ private fun fimDoDiaLocal(millisUtc: Long): Date {
 @Composable
 fun Formulario(
     localizacaoUsuario: LatLng?,
+    expandido: Boolean,
     aoBuscar: (Date?, Date?, LatLng?, Float) -> Unit,
     aoLimpar: () -> Unit
 ) {
+    // Estes estados permanecem vivos mesmo quando o conteúdo é recolhido.
     var raioKM by remember { mutableStateOf(0f) }
 
     var mostrarCalendario by remember {
@@ -70,107 +73,114 @@ fun Formulario(
         SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
     }
 
+    val dateRangeState = rememberDateRangePickerState()
+
     Column {
-        Text("Filtros de ocorrências")
+        if (expandido) {
 
-        Text("Raio: ${raioKM.toInt()} km")
+            Text("Filtros de ocorrências")
 
-        Slider(
-            value = raioKM,
-            onValueChange = { raioKM = it },
-            valueRange = 0f..100f
-        )
+            Text("Raio: ${raioKM.toInt()} km")
 
-        Button(
-            onClick = {
-                mostrarCalendario = true
-            }
-        ) {
-            Text("Selecionar período")
-        }
+            Slider(
+                value = raioKM,
+                onValueChange = { raioKM = it },
+                valueRange = 0f..100f
+            )
 
-        Text(
-            "Data inicial: ${
-                dataInicio?.let { formatoData.format(it) }
-                    ?: "Não selecionada"
-            }"
-        )
-
-        Text(
-            "Data final: ${
-                dataFim?.let { formatoData.format(it) }
-                    ?: "Não selecionada"
-            }"
-        )
-
-        if (mostrarCalendario) {
-            // O estado é criado enquanto o diálogo está aberto.
-            // Ao fechar, ele é descartado, permitindo uma nova seleção limpa.
-            val dateRangeState = rememberDateRangePickerState()
-
-            DatePickerDialog(
-                onDismissRequest = {
-                    mostrarCalendario = false
+            Button(
+                onClick = {
+                    mostrarCalendario = true
                 },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            dataInicio = dateRangeState
-                                .selectedStartDateMillis
-                                ?.let { inicioDoDiaLocal(it) }
-
-                            dataFim = dateRangeState
-                                .selectedEndDateMillis
-                                ?.let { fimDoDiaLocal(it) }
-
-                            mostrarCalendario = false
-                        }
-                    ) {
-                        Text("Confirmar")
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            mostrarCalendario = false
-                        }
-                    ) {
-                        Text("Cancelar")
-                    }
-                }
+                modifier = Modifier.fillMaxWidth()
             ) {
-                DateRangePicker(
-                    state = dateRangeState
-                )
+                Text("Selecionar período")
+            }
+
+            Text(
+                "Data inicial: ${
+                    dataInicio?.let { formatoData.format(it) }
+                        ?: "Não selecionada"
+                }"
+            )
+
+            Text(
+                "Data final: ${
+                    dataFim?.let { formatoData.format(it) }
+                        ?: "Não selecionada"
+                }"
+            )
+
+            Button(
+                onClick = {
+                    aoBuscar(
+                        dataInicio,
+                        dataFim,
+                        localizacaoUsuario,
+                        raioKM
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Buscar")
+            }
+
+            Button(
+                onClick = {
+                    dataInicio = null
+                    dataFim = null
+                    raioKM = 0f
+                    mostrarCalendario = false
+
+                    dateRangeState.setSelection(
+                        startDateMillis = null,
+                        endDateMillis = null
+                    )
+
+                    aoLimpar()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Limpar filtros")
             }
         }
+    }
 
-        Button(
-            onClick = {
-                aoBuscar(
-                    dataInicio,
-                    dataFim,
-                    localizacaoUsuario,
-                    raioKM
-                )
-            },
-            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
-        ) {
-            Text("Buscar")
-        }
-
-        Button(
-            onClick = {
-                dataInicio = null
-                dataFim = null
-                raioKM = 0f
+    if (mostrarCalendario && expandido) {
+        DatePickerDialog(
+            onDismissRequest = {
                 mostrarCalendario = false
-
-                aoLimpar()
             },
-            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        dataInicio = dateRangeState
+                            .selectedStartDateMillis
+                            ?.let { inicioDoDiaLocal(it) }
+
+                        dataFim = dateRangeState
+                            .selectedEndDateMillis
+                            ?.let { fimDoDiaLocal(it) }
+
+                        mostrarCalendario = false
+                    }
+                ) {
+                    Text("Confirmar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        mostrarCalendario = false
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            }
         ) {
-            Text("Limpar filtros")
+            DateRangePicker(
+                state = dateRangeState
+            )
         }
     }
 }
