@@ -1,4 +1,3 @@
-
 package com.example.atalaia.ui.screens
 
 import android.Manifest
@@ -24,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import com.example.atalaia.ui.components.OccurrenceMonitoringButton
 
 import com.example.atalaia.ui.components.OcorrenciaInfoSheet
 import com.example.atalaia.ui.viewmodel.OcorrenciaViewModel
@@ -98,6 +98,8 @@ fun MapScreen() {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+
+        // MAPA: somente elementos próprios do Google Maps.
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
@@ -111,7 +113,9 @@ fun MapScreen() {
             ocorrencias.forEach { ocorrencia ->
                 ocorrencia.localizacao?.let { posicao ->
                     key(ocorrencia.id) {
-                        val markerState = rememberMarkerState(position = posicao)
+                        val markerState = rememberMarkerState(
+                            position = posicao
+                        )
 
                         Marker(
                             state = markerState,
@@ -124,9 +128,18 @@ fun MapScreen() {
                     }
                 }
             }
+        } // IMPORTANTE: GoogleMap termina aqui!
+
+        // BOTÃO NORMAL DO COMPOSE: fora do GoogleMap.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(16.dp)
+        ) {
+            OccurrenceMonitoringButton()
         }
 
-        // Exibe o painel da ocorrência selecionada
+        // PAINEL DE INFORMAÇÕES: também fora do GoogleMap.
         ocorrenciaSelecionadaId?.let { id ->
             val ocorrencia = ocorrencias.find { it.id == id }
 
@@ -137,8 +150,8 @@ fun MapScreen() {
                         .filter { tag -> tag.id in it.tagIds }
                         .map { tag -> tag.nome },
                     meuVoto = meuVoto,
-                    votando = votando,       // Estado de carregamento da votação
-                    erroVoto = erroVoto,     // Erro retornado pelo ViewModel
+                    votando = votando,
+                    erroVoto = erroVoto,
 
                     onDismiss = {
                         ocorrenciaSelecionadaId = null
@@ -156,7 +169,7 @@ fun MapScreen() {
             }
         }
 
-        // Solicita permissão de localização, caso ainda não exista
+        // SOLICITAÇÃO DE PERMISSÃO.
         if (!hasLocationPermission) {
             Button(
                 onClick = {
