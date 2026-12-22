@@ -83,7 +83,7 @@ class OccurrenceNotifier(
             context,
             ProximityConfig.MONITOR_CHANNEL_ID
         )
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_atalaia)
             .setContentTitle("Atalaia ativo")
             .setContentText(
                 "Monitorando ocorrências próximas da sua localização."
@@ -137,7 +137,7 @@ class OccurrenceNotifier(
             context,
             ProximityConfig.ALERT_CHANNEL_ID
         )
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_atalaia)
             .setContentTitle("Ocorrência próxima!")
             .setContentText("$titulo — a $distanciaTexto de você.")
             .setStyle(

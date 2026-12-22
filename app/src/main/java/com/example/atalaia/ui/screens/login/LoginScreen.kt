@@ -26,6 +26,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.atalaia.ui.viewmodel.LoginViewModel
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.atalaia.ui.components.AtalaiaLogo
 
 @Composable
 fun LoginScreen(
@@ -46,10 +49,15 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+
+        AtalaiaLogo()
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = "Bem-vindo ao Atalaia",
