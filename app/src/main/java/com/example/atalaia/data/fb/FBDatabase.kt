@@ -9,6 +9,11 @@ import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
 import com.example.atalaia.domain.Tag
+import com.google.android.gms.maps.model.LatLng
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.Date
 
 class FBDatabase {
 
@@ -44,6 +49,7 @@ class FBDatabase {
 
     private var tagCallback: TagListener? = null
     private var tagsListReg: ListenerRegistration? = null
+
 
     // --------------------------------------------------
     // AUTENTICAÇÃO
@@ -204,10 +210,7 @@ class FBDatabase {
         auth.signOut()
     }
 
-    // --------------------------------------------------
     // CRUD DE OCORRÊNCIAS
-    // --------------------------------------------------
-
     fun adicionarOcorrencia(
         ocorrencia: Ocorrencia,
         onSuccess: () -> Unit,
@@ -263,10 +266,145 @@ class FBDatabase {
             }
     }
 
-    // --------------------------------------------------
-    // TAGS
-    // --------------------------------------------------
+    fun buscarOcorrenciasPorPeriodo(
+        dataInicial : Date,
+        dataFinal : Date,
+        onSuccess: (List<Ocorrencia>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ){
+        var referencia = banco.collection("ocorrencias")
 
+        var consulta = referencia.whereGreaterThanOrEqualTo("dataCriacao", dataInicial)
+        consulta = consulta.whereLessThanOrEqualTo("dataCriacao", dataFinal)
+
+        consulta.get()
+            .addOnSuccessListener { resultado ->
+                val ocorrencias = mutableListOf<Ocorrencia>()
+
+                resultado.documents.forEach{ documento ->
+                    val fbOcorrencia = documento.toObject(FBOcorrencia::class.java)
+                    val ocorrencia = fbOcorrencia?.toOcorrencia(documento.id)
+
+                    if (ocorrencia != null) {
+                        ocorrencias.add(ocorrencia)
+                    }
+                }
+                onSuccess(ocorrencias)
+            }
+            .addOnFailureListener { erro -> onFailure(erro)}
+    }
+
+    fun buscarOcorrenciasPorRaio(
+        localizacaoUsuario: LatLng,
+        raioKm: Double,
+        onSuccess: (List<Ocorrencia>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ){
+        var deltaLat = raioKm / 111.32
+        val latMin = localizacaoUsuario.latitude - deltaLat
+        val latMax = localizacaoUsuario.latitude + deltaLat
+
+        var deltaLgn = raioKm / (111.32 * Math.cos(Math.toRadians(localizacaoUsuario.latitude)))
+        val lgnMin = localizacaoUsuario.longitude - deltaLgn
+        val lgnMax = localizacaoUsuario.longitude + deltaLgn
+
+        var referencia = banco.collection("ocorrencias")
+        var consulta = referencia.whereLessThanOrEqualTo("latitude", latMax)
+        consulta = consulta.whereGreaterThanOrEqualTo("latitude", latMin)
+
+        consulta = consulta.whereGreaterThanOrEqualTo("longitude", lgnMin)
+        consulta = consulta.whereLessThanOrEqualTo("longitude", lgnMax)
+
+        consulta.get()
+            .addOnSuccessListener { resultado ->
+                val ocorrencias = mutableListOf<Ocorrencia>()
+
+                resultado.documents.forEach{ documento ->
+                    val fbOcorrencia = documento.toObject(FBOcorrencia::class.java)
+                    val ocorrencia = fbOcorrencia?.toOcorrencia(documento.id)
+
+                    if (ocorrencia != null) {
+                        ocorrencias.add(ocorrencia)
+                    }
+                }
+                onSuccess(ocorrencias)
+            }
+            .addOnFailureListener {erro -> onFailure(erro)}
+    }
+
+    fun buscarOcorrenciasRaioTempo(
+        dataInicial: Date,
+        dataFinal: Date,
+        localizacaoUsuario: LatLng,
+        raioKm: Double,
+        onSuccess: (List<Ocorrencia>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        // 1. Calculando os limites geográficos
+        val deltaLat = raioKm / 111.32
+
+        val deltaLon = raioKm / (
+                111.32 * Math.cos(Math.toRadians(localizacaoUsuario.latitude))
+                )
+
+        val latMin = localizacaoUsuario.latitude - deltaLat
+        val latMax = localizacaoUsuario.latitude + deltaLat
+
+        val lonMin = localizacaoUsuario.longitude - deltaLon
+        val lonMax = localizacaoUsuario.longitude + deltaLon
+
+        // 2. Construindo a consulta
+        val referencia = banco.collection("ocorrencias")
+
+        // Filtro temporal
+        var consulta = referencia.whereGreaterThanOrEqualTo(
+            "dataCriacao", dataInicial
+        )
+
+        consulta = consulta.whereLessThanOrEqualTo(
+            "dataCriacao", dataFinal
+        )
+
+        // Filtro espacial: latitude
+        consulta = consulta.whereGreaterThanOrEqualTo(
+            "latitude", latMin
+        )
+
+        consulta = consulta.whereLessThanOrEqualTo(
+            "latitude", latMax
+        )
+
+        // Filtro espacial: longitude
+        consulta = consulta.whereGreaterThanOrEqualTo(
+            "longitude", lonMin
+        )
+
+        consulta = consulta.whereLessThanOrEqualTo(
+            "longitude", lonMax
+        )
+
+        // 3. Executando a consulta
+        consulta.get()
+            .addOnSuccessListener { resultado ->
+                val ocorrencias = mutableListOf<Ocorrencia>()
+
+                resultado.documents.forEach { documento ->
+                    val fbOcorrencia = documento.toObject(FBOcorrencia::class.java)
+                    val ocorrencia = fbOcorrencia?.toOcorrencia(documento.id)
+
+                    if (ocorrencia != null) {
+                        ocorrencias.add(ocorrencia)
+                    }
+                }
+
+                onSuccess(ocorrencias)
+            }
+            .addOnFailureListener { erro ->
+                onFailure(erro)
+            }
+    }
+
+    // TAGS
     fun setTagListener(listener: TagListener?) {
         tagCallback = listener
 
@@ -306,13 +444,112 @@ class FBDatabase {
         tagCallback = null
     }
 
-    // --------------------------------------------------
     // LIMPEZA GERAL
-    // --------------------------------------------------
-
     fun cleanup() {
         removerAuthListener()
         removerOcorrenciaListener()
         removerTagListener()
+    }
+
+
+    // --------------------------------------------------
+    // VOTAÇÃO DE OCORRÊNCIAS
+    // --------------------------------------------------
+
+    fun obterMeuVoto(ocorrenciaId: String, onResult: (Int?) -> Unit, onFailure: (Exception) -> Unit){
+        val usuarioId = usuarioAtualId()
+        if (usuarioId == null) {
+            onFailure(Exception("Usuário não autenticado"))
+            return
+        }
+
+        banco.collection("ocorrencias")
+            .document(ocorrenciaId)
+            .collection("votos")
+            .document(usuarioId)
+            .get()
+            .addOnSuccessListener {
+                documento ->
+                val valor = documento.getLong("valor")?.toInt()
+                onResult(valor)
+            }
+            .addOnFailureListener { erro -> onFailure(erro) }
+    }
+
+    fun votar(
+        ocorrenciaId: String,
+        novoVoto: Int,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        // Valida o tipo de voto
+        if (novoVoto != 1 && novoVoto != -1) {
+            onFailure(Exception("Tipo de voto inválido"))
+            return
+        }
+
+        // Obtém o usuário autenticado
+        val usuarioId = usuarioAtualId()
+        if (usuarioId == null) {
+            onFailure(Exception("Usuário não autenticado"))
+            return
+        }
+        // Referências aos documentos
+        val ocorrenciaRef = banco.collection("ocorrencias")
+            .document(ocorrenciaId)
+        val votoRef = ocorrenciaRef
+            .collection("votos")
+            .document(usuarioId)
+
+        //TRANSAÇÃO PRA SER ATÔMICO!!!!!!!!!!!
+        // não sei se transações aqui são como a do postgres e trazem uma certa proteção contra concorrenicas...
+        banco.runTransaction { transacao ->
+            // Primeiro, realiza as leituras
+            val ocorrenciaDoc = transacao.get(ocorrenciaRef)
+            val votoDoc = transacao.get(votoRef)
+            if (!ocorrenciaDoc.exists()) {
+                throw Exception("Ocorrência não encontrada")
+            }
+            // Recupera os contadores atuais
+            var upvotes = ocorrenciaDoc.getLong("upvotes")?.toInt() ?: 0
+            var downvotes = ocorrenciaDoc.getLong("downvotes")?.toInt() ?: 0
+            // Recupera o voto anterior
+            val votoAnterior = votoDoc.getLong("valor")?.toInt()
+            // Calcula o novo estado
+            when (votoAnterior) {
+                novoVoto -> {
+                    // Mesmo voto: remove
+                    if (novoVoto == 1) upvotes--
+                    else downvotes--
+                    transacao.delete(votoRef)
+                }
+                else -> {
+                    // Se havia voto anterior, desfaz seu efeito
+                    when (votoAnterior) {
+                        1 -> upvotes--
+                        -1 -> downvotes--
+                    }
+                    // Aplica o novo voto
+                    if (novoVoto == 1) upvotes++
+                    else downvotes++
+                    transacao.set(
+                        votoRef,
+                        FBVoto(valor = novoVoto)
+                    )
+                }
+            }
+            // Atualiza os contadores da ocorrência
+            transacao.update(
+                ocorrenciaRef,
+                mapOf(
+                    "upvotes" to upvotes,
+                    "downvotes" to downvotes
+                )
+            )
+        }.addOnSuccessListener {
+            onSuccess()
+        }.addOnFailureListener { erro ->
+            onFailure(erro)
+        }
     }
 }
